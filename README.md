@@ -2,20 +2,19 @@
 
 A new Flutter project.
 
-## Getting Started
+## Présentation du projet
 
-This project is a starting point for a Flutter application.
+VITALIS est un projet de conception d'un système électronique connecté associant un bracelet intelligent et un hub centralisé.
 
-A few resources to get you started if this is your first Flutter project:
+Le projet vise à développer une solution capable de collecter, traiter et transmettre différentes données physiologiques et contextuelles grâce à un ensemble de capteurs embarqués et de technologies de communication sans fil.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+L'architecture repose sur deux dispositifs complémentaires :
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-# esme2026
+Le bracelet : dispositif portable intégrant plusieurs capteurs permettant de recueillir des données physiologiques, des informations de mouvement et de localisation.
+
+Le hub : dispositif central intégrant un radar millimétrique et une unité de traitement pour compléter les informations collectées par le bracelet.
+
+VITALIS associe électronique embarquée, acquisition de données, communication sans fil et conception d'interfaces matérielles.
 
 ## Onboarding (sans persistance)
 
