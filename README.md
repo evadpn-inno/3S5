@@ -1,6 +1,4 @@
-# esme26
-
-A new Flutter project.
+# esme26 3S5
 
 ## Présentation du projet
 
@@ -15,283 +13,438 @@ Le bracelet : dispositif portable intégrant plusieurs capteurs permettant de re
 Le hub : dispositif central intégrant un radar millimétrique et une unité de traitement pour compléter les informations collectées par le bracelet.
 
 VITALIS associe électronique embarquée, acquisition de données, communication sans fil et conception d'interfaces matérielles.
+# VITALIS — Système intelligent de suivi et d'accompagnement
 
-## Onboarding (sans persistance)
+> **VITALIS** est un projet de système connecté associant un bracelet intelligent, un hub domestique et une application mobile. L'objectif est d'assurer un suivi complémentaire de la personne lorsqu'elle est en déplacement et lorsqu'elle se trouve à son domicile.
 
-L'application ouvre actuellement l'onboarding au lancement ; l'authentification
-et la detection d'une premiere connexion ne sont pas encore branchees.
-Aucun utilisateur ni avancement n'est enregistre dans un repository.
-Un redemarrage recommence donc le parcours.
+Le système repose sur deux équipements complémentaires :
+- Un **bracelet connecté**, porté pendant la journée, qui collecte des données physiologiques, de mouvement et de localisation.
+- Un **hub domestique**, qui prend le relais lorsque le bracelet est déposé sur son support de recharge magnétique le soir. Il assure alors le suivi de l'environnement domestique à l'aide d'un radar 60 GHz.
 
-- Artisan : choix du profil -> metier -> localisation -> KYC -> accueil.
-- Particulier : choix du profil -> centres d'interet artisanaux -> prenom et nom
-  -> localisation -> accueil.
+L'ensemble est associé à une application mobile permettant de consulter les données, leur historique, les états des équipements et les informations accessibles aux proches autorisés.
 
-La machine a etats Dart pure est dans
-[`onboarding_flow.dart`](lib/domain/onboarding/onboarding_flow.dart).
-[`OnboardingController`](lib/application/onboarding_controller.dart) pilote cette
-machine, les saisies, le retour arriere et le KYC asynchrone, hors de l'UI.
-La page gere uniquement le cycle de vie du controleur et observe ses notifications.
-Les widgets `OnboardingView` et `OnboardingStepView` affichent l'etat et transmettent
-les actions, sans decider des transitions ni appeler les repositories.
-Chaque ecran possede son propre widget dans
-[`ui/widgets/onboarding`](lib/ui/widgets/onboarding/). Les saisies sont conservees
-en memoire lors d'un retour arriere ; changer de profil efface les saisies
-specifiques a l'ancien profil.
+---
 
-Le contrat [`KycRepository`](lib/domain/repositories/kyc_repository.dart) est
-injectable. Comme les autres repositories, la facade
-[`KycRepository.instance`](lib/data/repositories/kyc_repository.dart) expose le
-singleton [`KycRepositoryImpl`](lib/data/repositories/kyc_repository_impl.dart).
-L'onboarding utilise ce singleton par defaut. Cette implementation mockee
-simule une approbation asynchrone, sans document, appel reseau ni verification
-reelle. L'interface signale explicitement cette simulation ; refus et erreurs
-`KycException` permettent de reessayer. Ce resultat ne confere aucun statut
-verifie au compte ou au profil artisan.
+## 1. Principe général de fonctionnement
 
-## Carte d'accueil
+VITALIS repose sur une alternance entre deux modes de fonctionnement.
 
-Solution provisoire, gratuite et hors ligne, en attendant une vraie API de
-cartographie. La carte de l'accueil est dessinee par `flutter_map` (pur Dart,
-toutes plateformes) a partir de `assets/maps/ile_de_france.json` (~1,5 Mo) :
-routes principales d'Ile-de-France (autoroutes a routes tertiaires), rivieres,
-limite regionale et noms des villes. Aucun serveur de tuiles, aucune cle API,
-aucun reseau.
+### 1.1. Mode journée — Bracelet actif
 
-- Les routes secondaires, tertiaires et les noms de communes n'apparaissent
-  qu'en zoomant, pour garder la carte lisible et fluide.
-- Regenerer les donnees : `python3 tool/build_region_map.py` (telecharge
-  OpenStreetMap via l'API Overpass, cache dans `build/osm`).
-- Code : `RegionMapRepository` (domaine + facade + implementation par asset),
-  `RegionMapController`, widgets `lib/ui/widgets/home/`. Pour passer a une
-  vraie API, remplacer le rendu de `RegionMapCanvas` (ex. un `TileLayer`).
-- Donnees OpenStreetMap sous licence ODbL : conserver l'attribution
-  « © OpenStreetMap contributors » affichee sur la carte.
+Pendant la journée, la personne porte son bracelet.
 
-## Demandes de projet
+Celui-ci assure la collecte des informations suivantes :
 
-L'accueil affiche, au-dessus de la carte, un raccourci selon le role :
+- Fréquence cardiaque (BPM).
+- Estimation de la saturation en oxygène (SpO₂).
+- Température mesurée par le capteur embarqué.
+- Mouvements et activité grâce à l'IMU.
+- Position géographique grâce au module GNSS.
 
-- Particulier : « Mes demandes de projet » (`/my-requests`) liste ses demandes
-  et leur statut ; « Nouvelle demande » (`/requests/new`) ouvre le formulaire
-  (titre, description, corps de metier, logement, delai, adresse, budget
-  facultatif). La demande est publiee pour l'utilisateur courant
-  (`UserRepository.me()`) ; la ville et le code postal sont pre-remplis.
-- Artisan : « Demandes de projet » (`/requests`) liste les demandes publiees,
-  les plus recentes d'abord, filtrables par metier (un metier parent inclut
-  ses specialites, ex. Peinture -> Peinture interieure).
-- Le detail d'une demande est sur `/requests/:id` ; seuls la ville et le code
-  postal sont affiches, jamais la rue.
+Les données sont enregistrées et transmises selon une architecture de communication qui reste à définir.
 
-Code : regles pures dans
-[`lib/domain/work_requests/`](lib/domain/work_requests/) (`WorkRequestDraft`,
-`TradeCatalog`, `WorkRequestQueries`), controleurs dans `lib/application/`
-(`WorkRequestBoardController`, `CustomerWorkRequestsController`,
-`WorkRequestFormController`, `WorkRequestDetailsController`), pages dans
-`lib/ui/pages/` et widgets dans
-[`lib/ui/widgets/work_requests/`](lib/ui/widgets/work_requests/).
+### 1.2. Transition — Retour au domicile
 
-Les demandes restent en memoire (`WorkRequestRepository.instance`) : une demande
-creee est visible des artisans jusqu'au redemarrage de l'application. Les mocks
-contiennent 8 demandes publiees en Ile-de-France (plomberie, peinture,
-electricite, menuiserie, carrelage, maconnerie ; urgences variees) et, pour
-`customer-1`, des demandes terminee, attribuee et annulee.
+Le soir, la personne dépose son bracelet sur un support magnétique intégré au hub.
 
-Parcours complet sur emulateur ou appareil, avec captures dans
-`build/screenshots/` :
+Cette opération déclenche le changement de mode :
 
-```bash
-flutter drive --driver=test_driver/integration_test.dart \
-  --target=integration_test/work_requests_test.dart -d <device-id>
+1. Détection de la présence du bracelet sur son support.
+2. Synchronisation des données qui n'ont pas encore été transmises.
+3. Confirmation de la bonne réception des données par le hub ou le système de synchronisation retenu.
+4. Démarrage de la recharge.
+5. Passage du bracelet en veille profonde.
+
+Le bracelet arrête alors ses capteurs et ses fonctions de collecte. Seuls les circuits indispensables à la gestion de l'alimentation, à la recharge et à la détection du retrait restent opérationnels.
+
+**Remarque :** l'aimant assure principalement le positionnement mécanique du bracelet. La technologie de recharge (contacts électriques ou induction), la détection de pose et le protocole de synchronisation restent à définir et à valider.
+
+### 1.3. Mode nuit — Hub actif
+
+Pendant la nuit, le hub prend le relais du bracelet pour le suivi à domicile.
+
+Le hub utilise notamment son radar 60 GHz MR60BHA2 afin de recueillir les informations que permet son intégration : présence, mouvements et événements détectables.
+
+Le hub transmet ensuite les données au backend pour qu'elles soient consultables depuis l'application mobile.
+
+Le radar ne remplace pas automatiquement les capteurs physiologiques du bracelet : les mesures de BPM et de SpO₂ ne sont pas considérées comme disponibles pendant cette phase sans fonctionnalité spécifique validée.
+
+### 1.4. Reprise — Retour au mode journée
+
+Le matin, lorsque le bracelet est retiré de son support :
+
+1. Détection du retrait.
+2. Réveil du système embarqué.
+3. Réinitialisation et vérification des capteurs.
+4. Reprise de la collecte des données.
+5. Reprise du fonctionnement en mode journée.
+
+---
+
+## 2. Architecture matérielle
+
+Le système est organisé autour de deux équipements indépendants : le bracelet et le hub.
+
+### 2.1. Bracelet connecté
+
+Le bracelet repose sur une carte de développement STM32F429I-DISC1, équipée du microcontrôleur STM32F429ZIT6.
+
+| Référence | Composant | Fonction |
+|---|---|---|
+| U1 | STM32F429I-DISC1 | Contrôle du bracelet et acquisition des capteurs |
+| U2 | DFRobot SEN0344 V2.0 | Capteur optique MAX30102 : BPM et estimation SpO₂ |
+| U3 | LSM6DSOX | Accéléromètre et gyroscope : mouvements et activité |
+| U4 | TMP117 | Mesure de température |
+| U5 | u-blox SAM-M8Q | Géolocalisation GNSS |
+| U6 | HM-10 | Module de communication Bluetooth Low Energy |
+| U7 | Seeed LoRa-E5 / Wio-E5 | Module de communication LoRa, option à valider |
+
+**Responsabilités du STM32 :**
+- Acquisition et traitement des données des capteurs.
+- Gestion des différents modes de fonctionnement.
+- Gestion de la consommation énergétique.
+- Enregistrement temporaire des données en cas d'absence de connexion.
+- Gestion de la synchronisation.
+- Passage en veille profonde et réveil automatique.
+
+Les interfaces et les connexions électriques sont documentées dans les schémas filaires du bracelet.
+
+### 2.2. Hub domestique
+
+Le hub repose sur une carte STM32F429I-DISC1 associée au kit radar Seeed MR60BHA2 et à son module XIAO ESP32C6.
+
+| Référence | Composant | Fonction |
+|---|---|---|
+| U1 | STM32F429I-DISC1 | Contrôle et traitement des informations du hub |
+| U2 | Seeed XIAO ESP32C6 | Microcontrôleur intégré au kit radar |
+| U3 | Seeed MR60BHA2 | Radar 60 GHz pour la détection de présence et de mouvements |
+
+**Responsabilités du hub :**
+- Détection de la présence du bracelet sur son support.
+- Gestion de la recharge du bracelet.
+- Synchronisation des données du bracelet.
+- Acquisition des informations issues du radar.
+- Transmission des événements et données au backend.
+- Gestion de l'état de connexion et de disponibilité du hub.
+
+Le radar MR60BHA2 communique avec le XIAO ESP32C6 au sein du kit Seeed. La communication externe avec le STM32 et son firmware doivent être validés.
+
+### 2.3. Support magnétique et recharge
+
+Le support magnétique fait partie intégrante du hub.
+
+Il doit assurer :
+- Le maintien et le positionnement du bracelet.
+- La détection de sa présence.
+- La recharge de sa batterie.
+- La synchronisation des données avant sa mise en veille.
+
+La solution électronique de recharge et le mécanisme de détection restent à concevoir. Le dimensionnement de l'alimentation devra tenir compte de la consommation du radar, du STM32 et du circuit de recharge.
+
+---
+
+## 3. Architecture de communication
+
+La communication entre le bracelet et le hub n'est pas encore définitivement choisie.
+
+Les modules HM-10 et LoRa-E5 sont présents dans l'architecture matérielle du bracelet, mais leur rôle exact dans le fonctionnement global doit encore être déterminé.
+
+Les possibilités étudiées sont :
+
+- **Bluetooth Low Energy (BLE)** : communication de proximité entre le bracelet, le hub ou un téléphone.
+- **LoRa** : transmission longue portée vers une passerelle compatible.
+- **Architecture hybride** : utilisation de plusieurs moyens de communication selon les phases de fonctionnement.
+
+Le choix devra tenir compte de la consommation énergétique, de la portée, du débit, de la fiabilité et de la complexité d'intégration.
+
+### 3.1. Principe de synchronisation
+
+La synchronisation doit permettre :
+- De transmettre les données enregistrées pendant la journée.
+- D'éviter la perte de données en cas de coupure de communication.
+- D'éviter les doublons lors de la réception.
+- De conserver les horodatages de mesure.
+- De distinguer les données provenant du bracelet de celles provenant du hub.
+
+Chaque donnée devra idéalement contenir un identifiant d'équipement, un identifiant de message, un horodatage de mesure et un horodatage de réception.
+
+**Aucune technologie de communication bracelet-hub n'est considérée comme définitivement retenue à ce stade.**
+
+---
+
+## 4. Application mobile
+
+L'application mobile constitue l'interface principale de consultation du système VITALIS.
+
+Elle est destinée à la personne équipée du bracelet ainsi qu'aux proches ayant reçu une autorisation d'accès.
+
+### 4.1. Technologies envisagées
+
+| Technologie | Utilisation |
+|---|---|
+| React Native | Développement de l'application mobile |
+| Expo | Environnement de développement et déploiement |
+| TypeScript | Langage de programmation |
+| Expo Router | Navigation entre les écrans |
+| Supabase Auth | Authentification |
+| PostgreSQL | Stockage des données |
+| Supabase Realtime | Actualisation des informations |
+| Supabase Edge Functions | Traitements et API côté serveur |
+
+Ces technologies constituent la stack cible de développement. Leur intégration complète reste à réaliser.
+
+### 4.2. Fonctionnalités prévues
+
+**Tableau de bord**
+- Affichage des dernières mesures disponibles.
+- État du bracelet.
+- État du hub.
+- Dernière synchronisation.
+- Indication de la fraîcheur des données.
+
+**Suivi physiologique**
+- Historique de la fréquence cardiaque.
+- Historique de la SpO₂.
+- Historique de la température.
+- Visualisation sous forme de graphiques.
+
+**Localisation**
+- Affichage de la dernière position connue.
+- Horodatage de la dernière localisation.
+- Historique des positions, selon les autorisations et réglages.
+
+**Suivi domestique**
+- État du hub.
+- Informations issues du radar.
+- Historique des événements effectivement détectés et validés.
+
+**Gestion des équipements**
+- État de la batterie du bracelet.
+- État de recharge.
+- État de connexion.
+- Dernière communication du bracelet et du hub.
+
+**Gestion des proches**
+- Ajout de contacts d'urgence.
+- Autorisation d'accès aux données pour les proches.
+- Gestion des droits de consultation.
+- Possibilité de révoquer un accès.
+
+Les contacts d'urgence et les personnes autorisées à consulter les données constituent deux catégories distinctes.
+
+L'accès aux données personnelles doit faire l'objet d'une autorisation initiale explicite. Une session persistante peut ensuite éviter à un proche autorisé de devoir renouveler son autorisation à chaque ouverture de l'application.
+
+---
+
+## 5. Architecture logicielle et données
+
+L'application et le backend doivent être conçus indépendamment du protocole de communication finalement retenu entre le bracelet et le hub.
+
+### 5.1. Architecture générale
+
+Le système est organisé en quatre niveaux :
+
+1. **Acquisition** : bracelet et hub.
+2. **Communication** : transmission et synchronisation des données.
+3. **Backend** : réception, normalisation, stockage et gestion des accès.
+4. **Application mobile** : consultation, historique et notifications.
+
+Le backend devra distinguer les sources des données afin de ne pas confondre une mesure physiologique du bracelet avec un événement détecté par le radar du hub.
+
+### 5.2. Modèle de données envisagé
+
+| Table | Rôle |
+|---|---|
+| profiles | Informations des utilisateurs |
+| devices | Équipements associés à un utilisateur |
+| measurements | Mesures physiologiques |
+| locations | Positions géographiques |
+| hub_events | Événements détectés par le hub |
+| device_connections | État des connexions |
+| emergency_contacts | Contacts d'urgence |
+| access_grants | Autorisations accordées aux proches |
+
+Les données devront notamment contenir les informations nécessaires à leur traçabilité : identifiant du dispositif, source, date de mesure et date de réception.
+
+Les droits d'accès seront contrôlés côté backend, notamment par les règles de sécurité de Supabase (Row Level Security).
+
+### 5.3. Gestion des données indisponibles
+
+Une absence de transmission ne doit jamais être interprétée comme une absence d'événement.
+
+L'application doit différencier :
+- Une donnée récente.
+- Une donnée ancienne.
+- Une donnée temporairement indisponible.
+- Un équipement déconnecté.
+- Un équipement en veille ou en recharge.
+
+Les données de démonstration utilisées pendant le développement devront être identifiées comme fictives et ne jamais être présentées comme des mesures réelles.
+
+---
+
+## 6. Organisation logicielle envisagée
+
+L'organisation du code devra séparer les responsabilités de l'application, du domaine métier et de l'accès aux données.
+
+Une organisation cible possible pour le dépôt mobile :
+
+```text
+VITALIS/
+├── app/
+│   ├── (auth)/
+│   ├── (tabs)/
+│   ├── devices/
+│   ├── history/
+│   └── settings/
+│
+├── src/
+│   ├── domain/
+│   │   ├── models/
+│   │   ├── repositories/
+│   │   └── use_cases/
+│   │
+│   ├── data/
+│   │   ├── models/
+│   │   ├── repositories/
+│   │   └── services/
+│   │
+│   ├── application/
+│   │   ├── controllers/
+│   │   └── state/
+│   │
+│   ├── ui/
+│   │   ├── components/
+│   │   ├── screens/
+│   │   └── theme/
+│   │
+│   └── core/
+│       ├── config/
+│       ├── utils/
+│       └── constants/
+│
+├── assets/
+├── supabase/
+│   ├── migrations/
+│   └── functions/
+│
+├── tests/
+├── app.json
+├── package.json
+└── README.md
 ```
 
-## Modeles metier : particuliers et artisans
-
-Les classes sont dans [`lib/domain/models/`](lib/domain/models/).
-Import global disponible :
-
-```dart
-import 'package:esme26/domain/models/models.dart';
-```
+Cette arborescence est une proposition d'organisation, et non la description d'un code déjà implémenté.
 
 ### Clean Architecture
 
-- `domain/models` : entites et objets-valeurs Dart purs, sans Flutter, JSON,
-  Firebase ni dependance vers `data` ou `ui`.
-- `data/models` : les anciens imports de `User` et `Adress` restent disponibles
-  par reexport, sans dupliquer les classes. Les futurs DTO et conversions
-  JSON/API/base de donnees doivent vivre dans cette couche, pas dans le domaine.
-- Les contrats de repositories sont dans `domain/repositories` ; leurs
-  implementations mockees et points d'acces singleton sont dans
-  `data/repositories`. Les cas d'utilisation dependent uniquement des contrats
-  du domaine.
+- **domain** : modèles métier, règles et contrats de repositories, sans dépendance vers l'interface ou Supabase.
+- **data** : implémentations des repositories, modèles de transfert et accès aux données.
+- **application** : cas d'utilisation, contrôleurs et gestion des états.
+- **ui** : écrans, composants visuels et navigation.
+- **core** : configuration et utilitaires partagés.
 
-### Catalogue
+Les règles métier ne doivent pas dépendre directement de l'interface graphique ni du fournisseur de stockage.
 
-| Fichier | Modeles et usage |
-| --- | --- |
-| `user.dart`, `customer_profile.dart` | Compte, roles particulier/artisan cumulables, profil particulier |
-| `artisan_profile.dart` | Entreprise, immatriculation, metiers, tarifs et zones d'intervention (`ServiceArea`) |
-| `adress.dart`, `geo_point.dart` | Adresse et coordonnees ; orthographe `Adress` conservee pour compatibilite |
-| `trade.dart` | Catalogue hierarchique de metiers et specialites |
-| `professional_document.dart` | Immatriculation, qualifications, assurances et verification |
-| `portfolio_project.dart` | Realisations de l'artisan et medias |
-| `attachment.dart` | Metadonnees des photos, videos et documents |
-| `work_request.dart` | Demande de travaux, lieu, budget, urgence et periode souhaitee |
-| `quote.dart` | Devis, lignes (`QuoteLine`), quantites, unites et TVA |
-| `job.dart` | Chantier issu d'un devis accepte, montant convenu et planification |
-| `appointment.dart`, `availability.dart` | Rendez-vous de visite et plages de disponibilite |
-| `conversation.dart`, `message.dart` | Discussion particulier/artisan, messages et pieces jointes |
-| `review.dart` | Avis lie a un chantier, note de 1 a 5 et reponse de l'artisan |
-| `invoice.dart` | Facture et lignes tarifaires figees |
-| `payment.dart` | Paiement, acompte/solde et remboursements (`Refund`) |
-| `dispute.dart` | Litige de chantier et justificatifs |
-| `favorite.dart`, `app_notification.dart` | Artisans favoris et notifications |
-| `money.dart`, `time_slot.dart` | Montant (`Money`), fourchette de budget (`Budget`) et periode |
+---
 
-### Relations et regles
+## 7. Sécurité et confidentialité
 
-- Les relations utilisent des identifiants, sans graphe d'objets cyclique :
-  `User` -> profils ; `WorkRequest` -> `Quote` -> `Job` -> `Invoice` ->
-  `Payment` -> `Refund`. `artisanId` et `customerId` designent des `User.id`.
-  `ProfessionalDocument`, `PortfolioProject` et `Availability` sont rattaches
-  a l'artisan ; `Message` a une `Conversation`.
-- Les identifiants sont attribues par les futurs services/repositories.
-  Seul `User.id` est nullable pour conserver l'inscription existante avant
-  persistance. Les dates ne sont pas generees implicitement ; utiliser UTC aux
-  frontieres de persistance. Le champ historique de naissance reste en
-  millisecondes depuis l'epoch.
-- Champs `final`, listes et ensembles copies et non modifiables.
-  Les erreurs locales (montant negatif, devis vide, devis multidevise,
-  periode inversee, coordonnees invalides, message vide, etc.) provoquent
-  une `ArgumentError`, y compris en production.
-- `Money.minorUnits` utilise des entiers (centimes pour EUR), jamais un prix
-  en `double`. Une quantite de ligne peut etre fractionnaire. Le sous-total
-  est arrondi au centime par ligne ; la TVA en points de base
-  (`2000` = 20 %) est arrondie par ligne au plus proche, demi vers le haut.
-  Les devis et factures reutilisent les memes lignes pour les calculs HT/TVA/TTC.
-  Le code devise est valide syntaxiquement, sans catalogue ISO embarque.
-- Les objets ne prouvent pas l'autorisation ni l'existence des relations.
-  Les cas d'utilisation/backend devront controler les roles, transitions
-  de statut, chevauchements de disponibilites, devis accepte, unicite d'avis
-  par chantier termine, montants de paiements/remboursements et validite
-  des assurances. Les modeles n'effectuent aucun paiement reel.
-- Les etats financiers sont mis a jour par le backend/prestataire de paiement,
-  jamais consideres comme fiables sur la seule declaration du client.
-  Seules les references du prestataire sont conservees : aucune donnee de carte.
-  Les droits d'acces aux adresses, documents et medias doivent etre controles
-  par le backend ; aucune URL publique n'est imposee.
+VITALIS traite des données personnelles, notamment physiologiques et de localisation. La sécurité doit donc être intégrée dès la conception.
 
-Validation ciblee :
+Principes retenus :
 
-```bash
-dart analyze lib/domain/models lib/data/models test/domain/models
-flutter test test/domain/models
-```
+- Authentification individuelle des utilisateurs.
+- Autorisation explicite pour le partage des données.
+- Gestion des droits par utilisateur et par proche.
+- Possibilité de révoquer les accès.
+- Séparation entre contacts d'urgence et personnes autorisées.
+- Protection des données par les règles RLS de Supabase.
+- Aucune clé privilégiée du backend intégrée dans l'application mobile.
+- Conservation des horodatages et de la provenance des données.
 
-## Repositories et donnees mockees
+L'application doit également indiquer clairement les limites des mesures et ne pas présenter les informations comme un diagnostic médical.
 
-Chaque entite du catalogue dispose d'un contrat dans
-[`lib/domain/repositories/`](lib/domain/repositories/), d'un point d'acces
-`XRepository.instance` et d'une implementation `XRepositoryImpl` dans
-[`lib/data/repositories/`](lib/data/repositories/).
-Le contrat commun `Repository<T, K>` propose des operations synchrones :
+---
 
-- `getAll()` : instantane non modifiable de la collection ;
-- `getById(id)` : entite ou `null` si absente ;
-- `save(entity)` : ajout ou remplacement par cle, avec identifiant non vide
-  obligatoire (pas de generation implicite) ;
-- `delete(id)` : suppression, ou `StateError` si la cle est absente.
+## 8. État d'avancement et points à valider
 
-```dart
-import 'package:esme26/data/repositories/repositories.dart';
+Le projet comporte plusieurs éléments en conception, en intégration et en validation. Les points suivants ne doivent pas être considérés comme finalisés sans essais matériels et logiciels.
 
-final repository = WorkRequestRepository.instance;
-final requests = repository.getAll();
-final request = repository.getById('request-1');
-if (request != null) {
-  repository.save(request);
-}
+| Élément | État |
+|---|---|
+| Architecture générale bracelet + hub | Définie dans son principe |
+| Sélection des composants principaux | Définie |
+| Schémas filaires du bracelet | Documentés, validation matérielle nécessaire |
+| Schémas filaires du hub | Documentés, liaison externe à valider |
+| Fonctionnement jour / nuit | Défini dans son principe |
+| Support magnétique | À concevoir |
+| Recharge du bracelet | Technologie à définir |
+| Détection de pose et de retrait | À concevoir |
+| Veille profonde et réveil | À implémenter et tester |
+| Synchronisation bracelet-hub | Protocole à définir |
+| Communication avec le backend | À implémenter |
+| Application mobile | Développement à réaliser |
+| Authentification et gestion des proches | À implémenter |
+| Stockage et historique des données | À implémenter |
+| Détection radar et événements | Intégration et validation à réaliser |
 
-final favorites = FavoriteRepository.instance;
-final favorite = favorites.getById((
-  customerId: 'customer-1',
-  artisanId: 'artisan-1',
-));
-```
+### Points techniques prioritaires
 
-Les profils sont indexes par `userId`. Les favoris utilisent une cle composee
-`FavoriteId` (record nomme `customerId`/`artisanId`), sans concatenation de chaines.
-Les autres entites utilisent leur `id`.
+1. Définir la solution de recharge magnétique.
+2. Définir le mécanisme de détection de présence du bracelet sur le support.
+3. Concevoir les états de fonctionnement et de veille du STM32.
+4. Valider le transfert des données avant la mise en veille.
+5. Définir la communication bracelet-hub.
+6. Valider les informations réellement exploitables du radar MR60BHA2.
+7. Développer l'application et le backend indépendamment du protocole matériel.
+8. Réaliser les essais d'autonomie, de synchronisation et de continuité des données.
 
-### Singletons et injection
+---
 
-Les implementations suivent le pattern existant : champ statique prive
-`_instance`, constructeur prive `_internal`, constructeur `factory` renvoyant
-toujours la meme instance. L'acces par interface et par implementation partage
-donc le meme etat :
+## 9. Tests et validation
 
-```dart
-import 'package:esme26/data/repositories/trade_repository.dart';
-import 'package:esme26/data/repositories/trade_repository_impl.dart';
+Les tests devront couvrir séparément les équipements et leur fonctionnement global.
 
-final sameInstance = identical(
-  TradeRepository.instance,
-  TradeRepositoryImpl(),
-); // true
-```
+### Bracelet
+- Vérification des capteurs et des valeurs mesurées.
+- Vérification de la géolocalisation.
+- Vérification de la transmission des données.
+- Vérification de l'autonomie.
+- Vérification de la veille profonde et du réveil.
 
-Le domaine n'importe jamais ces singletons : les petits points d'acces dans
-`data/repositories` implementent les contrats du domaine et choisissent les
-implementations, afin de conserver `XRepository.instance` sans dependance
-`domain -> data`. Dans un cas d'utilisation, injecter le contrat du domaine :
+### Hub
+- Vérification de la communication entre le XIAO ESP32C6 et le MR60BHA2.
+- Vérification de la liaison externe avec le STM32.
+- Vérification de la détection du bracelet sur son support.
+- Vérification de la recharge.
+- Vérification de la transmission des événements.
 
-```dart
-import 'package:esme26/domain/repositories/work_request_repository.dart';
+### Système complet
+- Synchronisation des données du bracelet.
+- Passage du mode journée au mode nuit.
+- Reprise du mode journée après retrait du bracelet.
+- Gestion des pertes de connexion.
+- Absence de doublons.
+- Cohérence des horodatages.
+- Affichage correct des données anciennes ou indisponibles.
 
-class ListWorkRequests {
-  final WorkRequestRepository repository;
-  ListWorkRequests(this.repository);
-}
-```
+### Application
+- Authentification.
+- Gestion des droits d'accès.
+- Affichage des données et de leur provenance.
+- Historique.
+- Gestion des équipements.
+- Gestion des sessions et révocation des accès.
 
-`UserRepository.instance` conserve l'implementation selectionnee
-`UserRepositoryJP`, qui est maintenant elle aussi un vrai singleton.
-`UserRepositoryImpl()` reste disponible comme singleton alternatif, avec son
-propre stockage. `getUser()` et `setUser()` sont conserves pour l'inscription.
-Un utilisateur sans `id` peut etre selectionne comme brouillon mais n'est pas
-ajoute au catalogue ; avec un `id`, `setUser` l'enregistre aussi. Modifier le
-compte courant via `save` actualise la session ; le supprimer la vide.
+---
 
-### Contenu et limites des mocks
+## 10. Objectif final
 
-[`lib/data/mocks/mock_data.dart`](lib/data/mocks/mock_data.dart) contient des
-donnees fictives et deterministes : particulier, artisan, metiers, medias,
-assurance, realisation, deux demandes/devis/chantiers, rendez-vous,
-disponibilites, conversation/messages, avis, factures/paiements, remboursement,
-litige, favoris et notifications. Les identifiants, montants et relations
-sont coherents au chargement ; les dates sont fixes et en UTC. Les URL en
-`example.test` sont des placeholders, pas des fichiers accessibles.
+L'objectif de VITALIS est de proposer un système de suivi continu et complémentaire, reposant sur une alternance entre un équipement portable et un équipement domestique.
 
-`Adress`, `GeoPoint`, `Money`, `Budget`, `TimeSlot`, `ServiceArea` et `QuoteLine`
-sont des objets-valeurs inclus dans les entites mockees. Ils n'ont pas de
-repository independant, car ils n'ont pas d'identite autonome.
+Le bracelet accompagne la personne pendant ses déplacements et collecte les données individuelles. Lorsqu'il est replacé sur le hub, il se recharge et passe en veille profonde. Le hub assure alors le suivi de l'environnement domestique grâce à son radar.
 
-Le stockage est en memoire dans l'isolate courant : il est partage entre les
-acces au meme singleton, mais perdu au redemarrage. Aucun appel reseau,
-persistance disque, paiement reel, controle d'autorisation, cascade de
-suppression, transaction ni validation des relations entre repositories
-n'est simule. Les regles metier restent a implementer dans les cas
-d'utilisation/backend.
+L'application mobile centralise les informations issues des deux équipements et permet à la personne ainsi qu'à ses proches autorisés de consulter les données disponibles.
 
-Les implementations exposent `reset()` pour restaurer leurs fixtures pendant
-les tests/demonstrations, sans changer l'instance singleton. Cette methode ne
-fait pas partie des contrats du domaine et ne reinitialise pas les autres
-repositories.
-
-Validation ciblee des repositories et de la compatibilite existante :
-
-```bash
-dart analyze lib/domain/repositories lib/data/repositories lib/data/mocks test/data/repositories test/domain/models
-flutter test test/data/repositories test/domain/models
-```
+**VITALIS : un suivi qui accompagne la personne, à l'extérieur comme à domicile.**
