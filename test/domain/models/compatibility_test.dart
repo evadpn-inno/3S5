@@ -1,7 +1,7 @@
 import 'package:esme26/data/models/adress.dart';
 import 'package:esme26/data/models/user.dart';
 import 'package:esme26/data/repositories/user_repository.dart';
-import 'package:esme26/data/repositories/user_repository_JP.dart';
+import 'package:esme26/data/repositories/user_repository_jp.dart';
 import 'package:esme26/data/repositories/user_repository_impl.dart';
 import 'package:esme26/main.dart';
 import 'package:flutter/material.dart';

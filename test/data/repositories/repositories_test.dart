@@ -21,7 +21,7 @@ import 'package:esme26/data/repositories/refund_repository_impl.dart';
 import 'package:esme26/data/repositories/repositories.dart';
 import 'package:esme26/data/repositories/review_repository_impl.dart';
 import 'package:esme26/data/repositories/trade_repository_impl.dart';
-import 'package:esme26/data/repositories/user_repository_JP.dart';
+import 'package:esme26/data/repositories/user_repository_jp.dart';
 import 'package:esme26/data/repositories/user_repository_impl.dart';
 import 'package:esme26/data/repositories/work_request_repository_impl.dart';
 import 'package:esme26/domain/models/models.dart';
